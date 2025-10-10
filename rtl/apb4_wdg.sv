@@ -8,10 +8,7 @@
 // MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 // See the Mulan PSL v2 for more details.
 
-`include "register.sv"
-`include "clk_int_div.sv"
-`include "cdc_sync.sv"
-`include "wdg_define.sv"
+`include "wdg_define.svh"
 
 module apb4_wdg (
     apb4_if.slave apb4,

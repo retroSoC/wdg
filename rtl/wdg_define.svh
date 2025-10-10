@@ -77,13 +77,4 @@
 `define WDG_PSCR_MIN_VAL {{(`WDG_PSCR_WIDTH-2){1'b0}}, 2'd2}
 // verilog_format: on
 
-interface wdg_if (
-    input logic rtc_clk_i
-);
-  logic rst_o;
-
-  modport dut(input rtc_clk_i, output rst_o);
-  modport tb(input rtc_clk_i, input rst_o);
-endinterface
-
 `endif
