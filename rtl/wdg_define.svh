@@ -1,80 +1,77 @@
-// Copyright (c) 2023-2024 Miao Yuchi <miaoyuchi@ict.ac.cn>
-// wdg is licensed under Mulan PSL v2.
-// You can use this software according to the terms and conditions of the Mulan PSL v2.
-// You may obtain a copy of Mulan PSL v2 at:
-//             http://license.coscl.org.cn/MulanPSL2
-// THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-// EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-// MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-// See the Mulan PSL v2 for more details.
+// Copyright (c) 2023-2026 Yuchi Miao <miaoyuchi@ict.ac.cn>
+// SPDX-License-Identifier: MulanPSL-2.0
 
-`ifndef INC_WDG_DEF_SV
-`define INC_WDG_DEF_SV
-
-/* register mapping
- * WDG_CTRL:
- * BITS:   | 31:3 | 2  | 1   | 0    |
- * FIELDS: | RES  | EN | ETR | OVIE |
- * PERMS:  | NONE | RW | RW  | RW   |
- * ----------------------------------
- * WDG_PSCR:
- * BITS:   | 31:20 | 19:0 |
- * FIELDS: | RES   | PSCR |
- * PERMS:  | NONE  | RW   |
- * ----------------------------------
- * WDG_CNT:
- * BITS:   | 31:0 |
- * FIELDS: | CNT  |
- * PERMS:  | none |
- * ----------------------------------
- * WDG_CMP:
- * BITS:   | 31:0 |
- * FIELDS: | CMP  |
- * PERMS:  | RW   |
- * ----------------------------------
- * WDG_STAT:
- * BITS:   | 31:1 | 0    |
- * FIELDS: | RES  | OVIF |
- * PERMS:  | NONE | RO   |
- * ----------------------------------
- * WDG_KEY:
- * BITS:   | 31:0 |
- * FIELDS: | KEY  |
- * PERMS:  | RW   |
- * ----------------------------------
- * WDG_FEED:
- * BITS:   | 31:1 | 0    |
- * FIELDS: | RES  | FEED |
- * PERMS:  | NONE | RW   |
- * ----------------------------------
-*/
+`ifndef WDG_DEFINE_SVH
+`define WDG_DEFINE_SVH
 
 // verilog_format: off
-`define WDG_CTRL 4'b0000 // BASEADDR + 0x00
-`define WDG_PSCR 4'b0001 // BASEADDR + 0x04
-`define WDG_CNT  4'b0010 // BASEADDR + 0x08
-`define WDG_CMP  4'b0011 // BASEADDR + 0x0C
-`define WDG_STAT 4'b0100 // BASEADDR + 0x10
-`define WDG_KEY  4'b0101 // BASEADDR + 0x14
-`define WDG_FEED 4'b0110 // BASEADDR + 0x18
+`define WDG_CTRL_OFFSET                 12'h000
+`define WDG_STATUS_OFFSET               12'h004
+`define WDG_PRESCALE_OFFSET             12'h008
+`define WDG_TIMEOUT_OFFSET              12'h00C
+`define WDG_WINDOW_MIN_OFFSET           12'h010
+`define WDG_EARLY_WARNING_OFFSET        12'h014
+`define WDG_CONFIG_OFFSET               12'h018
+`define WDG_CONFIG_LOCK_OFFSET          12'h01C
+`define WDG_SERVICE_OFFSET              12'h020
+`define WDG_COMMAND_STATUS_OFFSET       12'h024
+`define WDG_COUNT_SNAPSHOT_OFFSET       12'h028
+`define WDG_EVENT_RAW_OFFSET            12'h02C
+`define WDG_INTR_STATE_OFFSET           12'h030
+`define WDG_INTR_ENABLE_OFFSET          12'h034
+`define WDG_INTR_TEST_OFFSET            12'h038
+`define WDG_RESET_CAUSE_OFFSET          12'h03C
+`define WDG_RESET_COUNT_SNAPSHOT_OFFSET 12'h040
+`define WDG_CLOCK_HZ_OFFSET             12'h044
+`define WDG_IP_ID_OFFSET                12'h0F4
+`define WDG_IP_VERSION_OFFSET           12'h0F8
+`define WDG_CAPABILITY_OFFSET           12'h0FC
 
-`define WDG_CTRL_ADDR {26'b0, `WDG_CTRL, 2'b00}
-`define WDG_PSCR_ADDR {26'b0, `WDG_PSCR, 2'b00}
-`define WDG_CNT_ADDR  {26'b0, `WDG_CNT , 2'b00}
-`define WDG_CMP_ADDR  {26'b0, `WDG_CMP , 2'b00}
-`define WDG_STAT_ADDR {26'b0, `WDG_STAT, 2'b00}
-`define WDG_KEY_ADDR  {26'b0, `WDG_KEY , 2'b00}
-`define WDG_FEED_ADDR {26'b0, `WDG_FEED, 2'b00}
+`define WDG_CTRL_START_MASK             32'h0000_0001
+`define WDG_CTRL_SNAPSHOT_MASK          32'h0000_0002
+`define WDG_CTRL_CLEAR_CAUSE_MASK       32'h0000_0004
+`define WDG_CTRL_VALID_MASK             32'h0000_0007
 
-`define WDG_CTRL_WIDTH 3
-`define WDG_PSCR_WIDTH 20
-`define WDG_CNT_WIDTH  32
-`define WDG_CMP_WIDTH  32
-`define WDG_STAT_WIDTH 1
-`define WDG_KEY_WIDTH  32
-`define WDG_FEED_WIDTH 1
+`define WDG_STATUS_ACTIVE_MASK          32'h0000_0001
+`define WDG_STATUS_LOCKED_MASK          32'h0000_0002
+`define WDG_STATUS_WINDOW_OPEN_MASK     32'h0000_0004
+`define WDG_STATUS_WARNING_MASK         32'h0000_0008
+`define WDG_STATUS_DEBUG_FROZEN_MASK    32'h0000_0010
+`define WDG_STATUS_COMMAND_BUSY_MASK    32'h0000_0020
+`define WDG_STATUS_COMMAND_DONE_MASK    32'h0000_0040
+`define WDG_STATUS_COMMAND_ERROR_MASK   32'h0000_0080
 
-`define WDG_PSCR_MIN_VAL {{(`WDG_PSCR_WIDTH-2){1'b0}}, 2'd2}
+`define WDG_PRESCALE_VALID_MASK         32'h000F_FFFF
+
+`define WDG_CONFIG_WINDOW_ENABLE_MASK   32'h0000_0001
+`define WDG_CONFIG_WARNING_ENABLE_MASK  32'h0000_0002
+`define WDG_CONFIG_DEBUG_FREEZE_MASK    32'h0000_0004
+`define WDG_CONFIG_VALID_MASK           32'h0000_0007
+`define WDG_CONFIG_LOCK_MASK            32'h0000_0001
+
+`define WDG_COMMAND_DONE_MASK           32'h0000_0001
+`define WDG_COMMAND_ERROR_MASK          32'h0000_0002
+`define WDG_COMMAND_OPCODE_MASK         32'h0000_001C
+`define WDG_COMMAND_OPCODE_SHIFT        2
+`define WDG_COMMAND_RESPONSE_MASK       32'h0000_00E0
+`define WDG_COMMAND_RESPONSE_SHIFT      5
+`define WDG_COMMAND_STATUS_W1C_MASK     32'h0000_0003
+
+`define WDG_INTR_WARNING_MASK           32'h0000_0001
+`define WDG_INTR_VALID_MASK             32'h0000_0001
+
+`define WDG_CAUSE_TIMEOUT_MASK          32'h0000_0001
+`define WDG_CAUSE_EARLY_SERVICE_MASK    32'h0000_0002
+`define WDG_CAUSE_BAD_SERVICE_MASK      32'h0000_0004
+`define WDG_CAUSE_VALID_MASK            32'h0000_0007
+
+`define WDG_SERVICE_KEY0_VALUE          32'h0000_A602
+`define WDG_SERVICE_KEY1_VALUE          32'h0000_B480
+
+`define WDG_IP_ID_VALUE                 32'h5744_4732
+`define WDG_IP_VERSION_VALUE            32'h0002_0000
+`define WDG_CAPABILITY_FEATURES         8'hFF
+`define WDG_ABI_VERSION                 8'h02
 // verilog_format: on
 
 `endif

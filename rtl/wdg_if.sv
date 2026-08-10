@@ -1,18 +1,26 @@
-// Copyright (c) 2023-2024 Miao Yuchi <miaoyuchi@ict.ac.cn>
-// wdg is licensed under Mulan PSL v2.
-// You can use this software according to the terms and conditions of the Mulan PSL v2.
-// You may obtain a copy of Mulan PSL v2 at:
-//             http://license.coscl.org.cn/MulanPSL2
-// THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-// EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-// MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-// See the Mulan PSL v2 for more details.
+// Copyright (c) 2023-2026 Yuchi Miao <miaoyuchi@ict.ac.cn>
+// SPDX-License-Identifier: MulanPSL-2.0
 
 interface wdg_if (
-    input logic rtc_clk_i
+    input logic wdg_clk_i,
+    input logic wdg_rst_n_i,
+    input logic debug_halted_i
 );
-  logic rst_o;
+  logic irq_o;
+  logic reset_req_o;
 
-  modport dut(input rtc_clk_i, output rst_o);
-  modport tb(input rtc_clk_i, input rst_o);
+  modport dut(
+      input wdg_clk_i,
+      input wdg_rst_n_i,
+      input debug_halted_i,
+      output irq_o,
+      output reset_req_o
+  );
+  modport tb(
+      input wdg_clk_i,
+      input wdg_rst_n_i,
+      output debug_halted_i,
+      input irq_o,
+      input reset_req_o
+  );
 endinterface

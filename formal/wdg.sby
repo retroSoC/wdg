@@ -1,0 +1,13 @@
+[options]
+mode prove
+depth 32
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal wdg_formal.v
+prep -top wdg_formal
+
+[files]
+build/formal-src/wdg_formal.v

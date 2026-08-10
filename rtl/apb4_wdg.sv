@@ -1,223 +1,147 @@
-// Copyright (c) 2023-2024 Miao Yuchi <miaoyuchi@ict.ac.cn>
-// wdg is licensed under Mulan PSL v2.
-// You can use this software according to the terms and conditions of the Mulan PSL v2.
-// You may obtain a copy of Mulan PSL v2 at:
-//             http://license.coscl.org.cn/MulanPSL2
-// THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-// EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-// MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-// See the Mulan PSL v2 for more details.
+// Copyright (c) 2023-2026 Yuchi Miao <miaoyuchi@ict.ac.cn>
+// SPDX-License-Identifier: MulanPSL-2.0
 
-`include "wdg_define.svh"
-
-module apb4_wdg (
+module apb4_wdg #(
+    parameter logic [31:0] WDG_CLOCK_HZ       = 32'd32_768,
+    parameter int          RESET_PULSE_CYCLES = 8
+) (
     apb4_if.slave apb4,
     wdg_if.dut    wdg
 );
 
-  logic [3:0] s_apb4_addr;
-  logic s_apb4_wr_hdshk, s_apb4_rd_hdshk;
-  logic [`WDG_CTRL_WIDTH-1:0] s_wdg_ctrl_d, s_wdg_ctrl_q;
-  logic s_wdg_ctrl_en;
-  logic [`WDG_PSCR_WIDTH-1:0] s_wdg_pscr_d, s_wdg_pscr_q;
-  logic s_wdg_pscr_en;
-  logic [`WDG_CNT_WIDTH-1:0] s_wdg_cnt_d, s_wdg_cnt_q;
-  logic s_wdg_cnt_en;
-  logic [`WDG_CMP_WIDTH-1:0] s_wdg_cmp_d, s_wdg_cmp_q;
-  logic s_wdg_cmp_en;
-  logic [`WDG_STAT_WIDTH-1:0] s_wdg_stat_d, s_wdg_stat_q;
-  logic s_wdg_stat_en;
-  logic [`WDG_KEY_WIDTH-1:0] s_wdg_key_d, s_wdg_key_q;
-  logic s_wdg_key_en;
-  logic [`WDG_FEED_WIDTH-1:0] s_wdg_feed_d, s_wdg_feed_q;
-  logic s_wdg_feed_en;
-  logic s_div_valid_d, s_div_valid_q, s_div_ready;
-  logic [`WDG_PSCR_WIDTH-1:0] s_div_data_d, s_div_data_q;
-  logic s_done, s_in_trg, s_ext_trg, s_tc_trg, s_normal_mode;
-  logic s_bit_ovie, s_bit_etr, s_bit_en, s_bit_ovif;
-  logic s_ov_irq_trg, s_key_match;
+  import wdg_pkg::*;
 
-  assign s_apb4_addr     = apb4.paddr[5:2];
-  assign s_apb4_wr_hdshk = apb4.psel && apb4.penable && apb4.pwrite;
-  assign s_apb4_rd_hdshk = apb4.psel && apb4.penable && (~apb4.pwrite);
-  assign apb4.pready     = 1'b1;
-  assign apb4.pslverr    = 1'b0;
+  wdg_command_t        s_command_apb;
+  wdg_command_t        s_command_wdg;
+  wdg_response_t       s_response_wdg;
+  wdg_response_t       s_response_apb;
+  logic                s_command_valid_apb;
+  logic                s_command_ready_apb;
+  logic                s_command_valid_wdg;
+  logic                s_command_ready_wdg;
+  logic                s_response_valid_wdg;
+  logic                s_response_ready_wdg;
+  logic                s_response_valid_apb;
+  logic                s_response_ready_apb;
+  logic                s_debug_halted_wdg;
+  logic                s_active_wdg;
+  logic                s_window_open_wdg;
+  logic                s_warning_active_wdg;
+  logic                s_debug_frozen_wdg;
+  logic          [2:0] s_reset_cause_wdg;
+  logic                s_active_apb;
+  logic                s_window_open_apb;
+  logic                s_warning_active_apb;
+  logic                s_debug_frozen_apb;
+  logic          [2:0] s_reset_cause_apb;
 
-  assign s_bit_ovie      = s_wdg_ctrl_q[0];
-  assign s_bit_etr       = s_wdg_ctrl_q[1];
-  assign s_bit_en        = s_wdg_ctrl_q[2];
-  assign s_bit_ovif      = s_wdg_stat_q[0];
-  assign s_tc_trg        = s_bit_etr ? s_ext_trg : s_in_trg;
-  assign s_normal_mode   = s_bit_en & s_done;
-  assign s_key_match     = s_wdg_key_q == 32'h5F37_59DF;
-  assign wdg.rst_o       = s_bit_ovif;
-
-  assign s_wdg_ctrl_en   = s_apb4_wr_hdshk && s_apb4_addr == `WDG_CTRL && s_key_match;
-  assign s_wdg_ctrl_d    = apb4.pwdata[`WDG_CTRL_WIDTH-1:0];
-  dffer #(`WDG_CTRL_WIDTH) u_wdg_ctrl_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_ctrl_en,
-      s_wdg_ctrl_d,
-      s_wdg_ctrl_q
+  wdg_reg #(
+      .WDG_CLOCK_HZ(WDG_CLOCK_HZ)
+  ) u_wdg_reg (
+      .clk_i           (apb4.pclk),
+      .rst_n_i         (apb4.presetn),
+      .paddr_i         (apb4.paddr[11:0]),
+      .psel_i          (apb4.psel),
+      .penable_i       (apb4.penable),
+      .pwrite_i        (apb4.pwrite),
+      .pwdata_i        (apb4.pwdata),
+      .pstrb_i         (apb4.pstrb),
+      .pready_o        (apb4.pready),
+      .prdata_o        (apb4.prdata),
+      .pslverr_o       (apb4.pslverr),
+      .command_valid_o (s_command_valid_apb),
+      .command_ready_i (s_command_ready_apb),
+      .command_o       (s_command_apb),
+      .response_valid_i(s_response_valid_apb),
+      .response_ready_o(s_response_ready_apb),
+      .response_i      (s_response_apb),
+      .active_i        (s_active_apb),
+      .window_open_i   (s_window_open_apb),
+      .warning_active_i(s_warning_active_apb),
+      .debug_frozen_i  (s_debug_frozen_apb),
+      .reset_cause_i   (s_reset_cause_apb),
+      .irq_o           (wdg.irq_o)
   );
 
-  assign s_wdg_pscr_en = s_apb4_wr_hdshk && s_apb4_addr == `WDG_PSCR && s_key_match;
-  assign s_wdg_pscr_d  = apb4.pwdata[`WDG_PSCR_WIDTH-1:0];
-  dffer #(`WDG_PSCR_WIDTH) u_wdg_pscr_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_pscr_en,
-      s_wdg_pscr_d,
-      s_wdg_pscr_q
+  async_reqack #(
+      .DATA_WIDTH ($bits(wdg_command_t)),
+      .SYNC_STAGES(2)
+  ) u_command_mailbox (
+      .src_clk_i  (apb4.pclk),
+      .src_rst_n_i(apb4.presetn),
+      .src_valid_i(s_command_valid_apb),
+      .src_ready_o(s_command_ready_apb),
+      .src_data_i (s_command_apb),
+      .dst_clk_i  (wdg.wdg_clk_i),
+      .dst_rst_n_i(wdg.wdg_rst_n_i),
+      .dst_valid_o(s_command_valid_wdg),
+      .dst_ready_i(s_command_ready_wdg),
+      .dst_data_o (s_command_wdg)
   );
 
-  always_comb begin
-    s_div_valid_d = s_div_valid_q;
-    s_div_data_d  = s_div_data_q;
-    if (s_wdg_pscr_en && s_done) begin
-      s_div_valid_d = 1'b1;
-      s_div_data_d  = s_wdg_pscr_d;
-    end else if (s_div_valid_q && s_div_ready) begin
-      s_div_valid_d = 1'b0;
-    end
-  end
-  dffr #(1) u_div_valid_dffr (
-      apb4.pclk,
-      apb4.presetn,
-      s_div_valid_d,
-      s_div_valid_q
-  );
-  dffr #(`WDG_PSCR_WIDTH) u_div_data_dffr (
-      apb4.pclk,
-      apb4.presetn,
-      s_div_data_d,
-      s_div_data_q
-  );
-  clk_int_div_simple #(`WDG_PSCR_WIDTH) u_clk_int_div_simple (
-      .clk_i        (apb4.pclk),
-      .rst_n_i      (apb4.presetn),
-      .div_i        (s_div_data_q),
-      .clk_init_i   (1'b0),
-      .div_valid_i  (s_div_valid_q),
-      .div_ready_o  (s_div_ready),
-      .div_done_o   (s_done),
-      .clk_cnt_o    (),
-      .clk_fir_trg_o(),
-      .clk_sec_trg_o(s_in_trg),
-      .clk_o        ()
+  async_reqack #(
+      .DATA_WIDTH ($bits(wdg_response_t)),
+      .SYNC_STAGES(2)
+  ) u_response_mailbox (
+      .src_clk_i  (wdg.wdg_clk_i),
+      .src_rst_n_i(wdg.wdg_rst_n_i),
+      .src_valid_i(s_response_valid_wdg),
+      .src_ready_o(s_response_ready_wdg),
+      .src_data_i (s_response_wdg),
+      .dst_clk_i  (apb4.pclk),
+      .dst_rst_n_i(apb4.presetn),
+      .dst_valid_o(s_response_valid_apb),
+      .dst_ready_i(s_response_ready_apb),
+      .dst_data_o (s_response_apb)
   );
 
-  assign s_wdg_cnt_en = s_normal_mode && s_tc_trg;
-  always_comb begin
-    s_wdg_cnt_d = s_wdg_cnt_q;
-    if (s_normal_mode) begin
-      if (s_wdg_feed_q) begin
-        s_wdg_cnt_d = '0;
-      end else if (s_wdg_cnt_q >= s_wdg_cmp_q - 1) begin
-        s_wdg_cnt_d = '0;
-      end else begin
-        s_wdg_cnt_d = s_wdg_cnt_q + 1'b1;
-      end
-    end
-  end
-  dffer #(`WDG_CNT_WIDTH) u_wdg_cnt_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_cnt_en,
-      s_wdg_cnt_d,
-      s_wdg_cnt_q
+  cdc_sync #(
+      .STAGE(2)
+  ) u_debug_halted_sync (
+      .clk_i  (wdg.wdg_clk_i),
+      .rst_n_i(wdg.wdg_rst_n_i),
+      .dat_i  (wdg.debug_halted_i),
+      .dat_o  (s_debug_halted_wdg)
   );
 
-  assign s_wdg_cmp_en = s_apb4_wr_hdshk && s_apb4_addr == `WDG_CMP && s_key_match;
-  assign s_wdg_cmp_d  = apb4.pwdata[`WDG_CMP_WIDTH-1:0];
-  dffer #(`WDG_CMP_WIDTH) u_wdg_cmp_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_cmp_en,
-      s_wdg_cmp_d,
-      s_wdg_cmp_q
+  wdg_core #(
+      .RESET_PULSE_CYCLES(RESET_PULSE_CYCLES)
+  ) u_wdg_core (
+      .clk_i           (wdg.wdg_clk_i),
+      .rst_n_i         (wdg.wdg_rst_n_i),
+      .debug_halted_i  (s_debug_halted_wdg),
+      .command_valid_i (s_command_valid_wdg),
+      .command_ready_o (s_command_ready_wdg),
+      .command_i       (s_command_wdg),
+      .response_valid_o(s_response_valid_wdg),
+      .response_ready_i(s_response_ready_wdg),
+      .response_o      (s_response_wdg),
+      .active_o        (s_active_wdg),
+      .window_open_o   (s_window_open_wdg),
+      .warning_active_o(s_warning_active_wdg),
+      .debug_frozen_o  (s_debug_frozen_wdg),
+      .reset_cause_o   (s_reset_cause_wdg),
+      .reset_req_o     (wdg.reset_req_o)
   );
 
   cdc_sync #(
       .STAGE     (2),
-      .DATA_WIDTH(1)
-  ) u_ext_trg_cdc_sync (
-      apb4.pclk,
-      apb4.presetn,
-      wdg.rtc_clk_i,
-      s_ext_trg
+      .DATA_WIDTH(4)
+  ) u_status_sync (
+      .clk_i  (apb4.pclk),
+      .rst_n_i(apb4.presetn),
+      .dat_i  ({s_debug_frozen_wdg, s_warning_active_wdg, s_window_open_wdg, s_active_wdg}),
+      .dat_o  ({s_debug_frozen_apb, s_warning_active_apb, s_window_open_apb, s_active_apb})
   );
 
   cdc_sync #(
       .STAGE     (2),
-      .DATA_WIDTH(1)
-  ) u_irq_cdc_sync (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_cnt_q >= s_wdg_cmp_q - 1,
-      s_ov_irq_trg
+      .DATA_WIDTH(3)
+  ) u_reset_cause_sync (
+      .clk_i  (apb4.pclk),
+      .rst_n_i(apb4.presetn),
+      .dat_i  (s_reset_cause_wdg),
+      .dat_o  (s_reset_cause_apb)
   );
-
-  assign s_wdg_stat_en = (s_bit_ovif && s_apb4_rd_hdshk && s_apb4_addr == `WDG_STAT) || (~s_bit_ovif && s_bit_en && s_bit_ovie && s_ov_irq_trg);
-  always_comb begin
-    s_wdg_stat_d = s_wdg_stat_q;
-    if (s_bit_ovif && s_apb4_rd_hdshk && s_apb4_addr == `WDG_STAT) begin
-      s_wdg_stat_d = '0;
-    end else if (~s_bit_ovif && s_bit_en && s_bit_ovie && s_ov_irq_trg) begin
-      s_wdg_stat_d = '1;
-    end
-  end
-  dffer #(`WDG_STAT_WIDTH) u_wdg_stat_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_stat_en,
-      s_wdg_stat_d,
-      s_wdg_stat_q
-  );
-
-  assign s_wdg_key_en = s_apb4_wr_hdshk;
-  always_comb begin
-    s_wdg_key_d = s_wdg_key_q;
-    if (s_apb4_wr_hdshk) begin
-      if (s_apb4_addr == `WDG_KEY) begin
-        s_wdg_key_d = apb4.pwdata[`WDG_KEY_WIDTH-1:0];
-      end else begin
-        s_wdg_key_d = '0;
-      end
-    end
-  end
-  dffer #(`WDG_KEY_WIDTH) u_wdg_key_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_key_en,
-      s_wdg_key_d,
-      s_wdg_key_q
-  );
-
-  assign s_wdg_feed_en = s_apb4_wr_hdshk && s_apb4_addr == `WDG_FEED && s_key_match;
-  assign s_wdg_feed_d  = apb4.pwdata[`WDG_FEED_WIDTH-1:0];
-  dffer #(`WDG_FEED_WIDTH) u_wdg_feed_dffer (
-      apb4.pclk,
-      apb4.presetn,
-      s_wdg_feed_en,
-      s_wdg_feed_d,
-      s_wdg_feed_q
-  );
-
-  always_comb begin
-    apb4.prdata = '0;
-    if (s_apb4_rd_hdshk) begin
-      unique case (s_apb4_addr)
-        `WDG_CTRL: apb4.prdata[`WDG_CTRL_WIDTH-1:0] = s_wdg_ctrl_q;
-        `WDG_PSCR: apb4.prdata[`WDG_PSCR_WIDTH-1:0] = s_wdg_pscr_q;
-        `WDG_CMP:  apb4.prdata[`WDG_CMP_WIDTH-1:0] = s_wdg_cmp_q;
-        `WDG_STAT: apb4.prdata[`WDG_STAT_WIDTH-1:0] = s_wdg_stat_q;
-        `WDG_KEY:  apb4.prdata[`WDG_KEY_WIDTH-1:0] = s_wdg_key_q;
-        `WDG_FEED: apb4.prdata[`WDG_FEED_WIDTH-1:0] = s_wdg_feed_q;
-        default:   apb4.prdata = '0;
-      endcase
-    end
-  end
 
 endmodule
