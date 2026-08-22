@@ -23,10 +23,11 @@ module apb4_wdg_tb;
   );
 
   wdg_if u_wdg_if (
-      .wdg_clk_i     (wdg_clk),
-      .wdg_rst_n_i   (wdg_rst_n),
-      .debug_halted_i(debug_halted)
+      .wdg_clk_i  (wdg_clk),
+      .wdg_rst_n_i(wdg_rst_n)
   );
+
+  assign u_wdg_if.debug_halted_i = debug_halted;
 
   apb4_wdg #(
       .WDG_CLOCK_HZ      (32'd1_000_000),

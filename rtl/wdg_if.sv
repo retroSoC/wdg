@@ -3,9 +3,9 @@
 
 interface wdg_if (
     input logic wdg_clk_i,
-    input logic wdg_rst_n_i,
-    input logic debug_halted_i
+    input logic wdg_rst_n_i
 );
+  logic debug_halted_i;
   logic irq_o;
   logic reset_req_o;
 
